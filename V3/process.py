@@ -1,0 +1,66 @@
+"""One-minute bridge to the frozen simulator. Keep truth off the policy path."""
+from __future__ import annotations
+
+import numpy as np
+from ._baseline.disturbances import RegimeWeekGenerator
+from ._baseline.instrumentation import BypassPHSensor, DualSpentAcidActuator
+from ._baseline.leach_plant import PlantStepInputs, ZhuyeThreeTankPlant
+from .config import Config
+from .instruments import LabQueue, PairedFlowSensors
+
+
+class MinuteProcess:
+    def __init__(self, options: Config):
+        self.options = options
+        cfg = options.process_config()
+        self.plant = ZhuyeThreeTankPlant(cfg.plant)
+        self.feeds = RegimeWeekGenerator(cfg.plant, cfg.disturbance,
+                                         total_minutes=options.plan_minutes)
+        self.valves = DualSpentAcidActuator(cfg.plant, cfg.instrument)
+        self.ph = BypassPHSensor(cfg.instrument)
+        self.flow = PairedFlowSensors(cfg.instrument)
+
+    def reset(self, seed: int) -> np.ndarray:
+        # Keep the V2.8 exogenous stream index. Never initialize the controller
+        # with a feed-specific command derived from unobserved concentration.
+        _, exo, ph, flow, lab = np.random.SeedSequence(seed).spawn(5)
+        self._exo_rng = np.random.default_rng(exo)
+        self._ph_rng = np.random.default_rng(ph)
+        self._flow_rng = np.random.default_rng(flow)
+        self._feed = self.feeds.reset(self._exo_rng)
+        p0 = self.plant.reset()["pH3_true"]
+        self.ph.reset(self._ph_rng, p0, enable_drift=True)
+        self.flow.reset(self._flow_rng, enable_drift=True)
+        self.minute = 0
+        self._lab = LabQueue(int(lab.generate_state(1)[0])) if self.options.labs else None
+        self._sample_lab()
+        return np.array(self.valves.reset(), dtype=np.float64)
+
+    def _sample_lab(self):
+        f = self._feed
+        self.report = (self._lab.observe(self.minute, f.cf_true_gl, f.beta_sol_true)
+                       if self._lab is not None else None)
+
+    def advance(self, command):
+        f = self._feed
+        _, q1, q2 = self.valves.step(*command)
+        # Fixed equipment, no unmeasured liquid. V3.3/4 will replace the
+        # remaining old all-tank activity and precomputed feed schedule.
+        inputs = PlantStepInputs(
+            fa1_m3h=q1, fa2_m3h=q2, fsup_m3h=f.fsup_true_m3h, fmix_m3h=f.fmix_true_m3h,
+            m1_th=f.m1_true_th, m2_th=f.m2_true_th, m3_th=f.m3_true_th,
+            cf_gl=f.cf_true_gl, csup_gl=f.csup_true_gl, cmix_gl=f.cmix_true_gl,
+            beta_sol=f.beta_sol_true, temp_c=f.temp_true_c,
+            theta_fast_zno=f.theta_fast_true, mult_fast=f.mult_fast_true,
+            mult_slow=f.mult_slow_true, fe3_sup_gl=f.fe3_sup_true_gl,
+        )
+        true_ph = self.plant.step_one_minute(inputs)["pH3_true"]
+        y = self.ph.measure(self._ph_rng, true_ph, enable_drift=True)
+        m = self.flow.measure_flows(self._flow_rng, fa1_true=q1, fa2_true=q2, exo=f)
+        row = (y, m["fa1_meas"], m["fa2_meas"], m["m1_meas"], m["m2_meas"],
+               m["m3_meas"], m["fsup_meas"], m["fmix_meas"])
+        truth = (true_ph, q1, q2, self.valves._fa1_locked, self.valves._fa2_locked)
+        self._feed = self.feeds.step(self._exo_rng)
+        self.minute += 1
+        self._sample_lab()
+        return row, truth

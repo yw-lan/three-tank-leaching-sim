@@ -1,0 +1,29 @@
+{
+  "repository": "yw-lan/three-tank-leaching-sim",
+  "revision": "befb5f51f03c69f3ab594f711e5d2047363ed6ee",
+  "legacy_profile": "V2.8 / D10 / 10023 / regular, explore, focus",
+  "blobs": {
+    "behavior_policies/__init__.py": "5965c50e8d8fb5d0c522fca59b6480b0f862eff1",
+    "behavior_policies/focus.py": "cc765fe88d7d5ac89c78b00b3bee06034dc0374a",
+    "behavior_policies/policy_wrapper.py": "d6ba290fdd832ff527aaadb01a66eea90a09605d",
+    "behavior_policies/policy.py": "6f1db6b17aa8ebe074a472a3bd329b225e4d1937",
+    "envs/__init__.py": "d88d90c5284c67a0828cc83c84295f2e4d2da447",
+    "envs/env_wrapper.py": "8a099fbdbd2393ea3e4dd2594b114a9abb7b3afb",
+    "envs/leach_sim/__init__.py": "e1e980ca441107706c0a356d147ca7d7a9e760be",
+    "envs/leach_sim/baseline_controllers.py": "1bd1210db37f8f094c3c4e16ca386117edbfe140",
+    "envs/leach_sim/config.py": "018e3b3e51b72182f97ae3c4b7228c676b8295e3",
+    "envs/leach_sim/disturbances.py": "95d65c4eb7ca5324f69000eb3ce61bc0fee1f13d",
+    "envs/leach_sim/dynamics.py": "22feee7a59817385b6c10f9fb68195be5c68c9f2",
+    "envs/leach_sim/industrial_env.py": "d9d0065604bb0b8e7cbd59671b3f51892d67f7cc",
+    "envs/leach_sim/instrumentation.py": "e40343e01fa90bfa6d8db84ad19bb525a169fc02",
+    "envs/leach_sim/leach_plant.py": "4ab645c7ec1a33d70b6b2efc0911c0494e2fc192",
+    "envs/leach_sim/multi_rate_env.py": "bb3bbd7ffa4e91da538f4c1595cef82827168720",
+    "envs/leach_sim/research_env.py": "afffcaf2bfd6572893db5f37a869fc7b19ea29d6",
+    "requirements.txt": "0811a60eaf326cf28c666446b5fad46a664d5b8f",
+    "run_demo.py": "5f1318224b903142533165e4980d9f6f9c7c26b0",
+    "tests/__init__.py": "984d8eaad3e59da791b6a40ca089b437df96ea2c",
+    "tests/test_env.py": "008c8a08908b98b5c6548c95e7f3291f46b99c44",
+    "tests/test_policies.py": "4b5e39260f05ef906883d6410f906be644a92f69",
+    "tests/verify_full.py": "3434be9f16cb43ae8bc7197c0119a1ac279f964c"
+  }
+}

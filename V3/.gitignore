@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+*.npz
+runs/
+.venv/
+.pytest_cache/
