@@ -57,6 +57,7 @@ def run(config: Config, seed: int, *, output: Path | None = None) -> dict:
         "limited_steps": int(data["limited"].any(axis=1).sum()),
         "mean_reward": float(table["reward"].mean()),
         "score": env.evaluate(), "proxy": proxy_report(table),
+        "material_balance": env.material_balance(),
         "trace_sha256": digest.hexdigest(),
     }
     if output is not None:
@@ -73,6 +74,7 @@ def run(config: Config, seed: int, *, output: Path | None = None) -> dict:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=10023)
+    parser.add_argument("--physics", choices=("v32", "flux", "v33"), default="v33")
     parser.add_argument("--steps", type=int, default=24, help="post-warmup decisions, 1440 = 120 h")
     parser.add_argument("--delay", type=float, default=2.0, help="transport delay per link, minutes")
     parser.add_argument("--history", type=int, default=24, help="number of completed 5-min blocks")
@@ -84,7 +86,7 @@ def main():
     a = parser.parse_args()
     options = Config(delay_min=a.delay, history_steps=a.history, episode_steps=a.steps,
                      warmup_min=a.warmup, labs=a.labs, mean_only=a.mean_only,
-                     extra_ph_delay_min=a.extra_ph_delay)
+                     extra_ph_delay_min=a.extra_ph_delay, physics=a.physics)
     print(json.dumps(run(options, a.seed, output=a.out), ensure_ascii=False, indent=2,
                      allow_nan=False))
 

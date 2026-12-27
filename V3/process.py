@@ -1,4 +1,4 @@
-"""One-minute bridge to the frozen simulator. Keep truth off the policy path."""
+"""One-minute bridge to the selected physics. Keep truth off the policy path."""
 from __future__ import annotations
 
 import numpy as np
@@ -7,13 +7,15 @@ from ._baseline.instrumentation import BypassPHSensor, DualSpentAcidActuator
 from ._baseline.leach_plant import PlantStepInputs, ZhuyeThreeTankPlant
 from .config import Config
 from .instruments import LabQueue, PairedFlowSensors
+from .plant import Plant
 
 
 class MinuteProcess:
     def __init__(self, options: Config):
         self.options = options
         cfg = options.process_config()
-        self.plant = ZhuyeThreeTankPlant(cfg.plant)
+        self.plant = (ZhuyeThreeTankPlant(cfg.plant) if options.physics == "v32" else
+                      Plant(cfg.plant, global_activity=options.physics == "flux"))
         self.feeds = RegimeWeekGenerator(cfg.plant, cfg.disturbance,
                                          total_minutes=options.plan_minutes)
         self.valves = DualSpentAcidActuator(cfg.plant, cfg.instrument)
@@ -44,8 +46,7 @@ class MinuteProcess:
     def advance(self, command):
         f = self._feed
         _, q1, q2 = self.valves.step(*command)
-        # Fixed equipment, no unmeasured liquid. V3.3/4 will replace the
-        # remaining old all-tank activity and precomputed feed schedule.
+        # Preserve the input schedule. V3.3 interprets mult_slow as inlet activity.
         inputs = PlantStepInputs(
             fa1_m3h=q1, fa2_m3h=q2, fsup_m3h=f.fsup_true_m3h, fmix_m3h=f.fmix_true_m3h,
             m1_th=f.m1_true_th, m2_th=f.m2_true_th, m3_th=f.m3_true_th,

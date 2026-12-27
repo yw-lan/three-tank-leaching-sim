@@ -59,6 +59,14 @@ class DatasetTests(unittest.TestCase):
         self.assertFalse(proxy_report(field)["has_commands"])
         self.assertNotIn("command_delta", field)
 
+    def test_swap_roundoff_is_not_a_small_move(self):
+        d = np.array([[3., -2.9999999999999964], [-3., 2.9999999]])
+        r = proxy_report(dict(command_valid=np.ones(2, bool), command_delta=d,
+                              proxy_delta=d))["five_minute"]
+        self.assertEqual(r["swap_n"], 1)
+        self.assertEqual(r["fa2"]["clear_n"], 1)
+        self.assertEqual(r["fa2"]["small_n"], 1)
+
     def test_npz_exports_are_isolated(self):
         with TemporaryDirectory(dir=".") as name:
             path = Path(name)

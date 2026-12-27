@@ -1,4 +1,4 @@
-"""Three-tank zinc leaching. Public V3.2 interface, independent of V2 imports."""
+"""Three-tank zinc leaching. V3.3 physics with the V3.2 decision interface."""
 from .config import COLUMNS, VERSION, Config
 from .control import FixedPI
 from .env import LeachEnv, make_env

@@ -122,10 +122,13 @@ def _rate(event, subset):
 def _compare(issued, proxy):
     """Direction uses a 1 m³/h inclusive deadband. Rates use eligible counts."""
     result = {"n": len(issued)}
-    direction = np.where(np.abs(proxy) <= 1, 0, np.sign(proxy))
+    # Subtraction of two setpoints can turn a 3-unit move into 2.9999999999999964.
+    # Bound roundoff by four spacings of the largest command. Report only.
+    tol = 4 * np.spacing(175.)
+    direction = np.where(np.abs(proxy) <= 1 + tol, 0, np.sign(proxy))
     for i, name in enumerate(("fa1", "fa2")):
         size = np.abs(issued[:, i])
-        quiet, clear = size <= 1, size >= 3
+        quiet, clear = size <= 1 + tol, size >= 3 - tol
         small = ~(quiet | clear)
         match = direction[:, i] == np.sign(issued[:, i])
         error = proxy[:, i] - issued[:, i]
@@ -137,9 +140,9 @@ def _compare(issued, proxy):
             "quiet_n": int(quiet.sum()), "quiet_false_alarm": _rate(direction[:, i] != 0, quiet),
         }
     # Equal-total redistribution requires opposite movements AND near-zero sum.
-    swap = ((issued[:, 0] * issued[:, 1] < 0) & (np.abs(issued) >= 3).all(axis=1)
-            & (np.abs(issued.sum(axis=1)) <= 1))
-    proxy_swap = (direction.prod(axis=1) < 0) & (np.abs(proxy.sum(axis=1)) <= 1)
+    swap = ((issued[:, 0] * issued[:, 1] < 0) & (np.abs(issued) >= 3 - tol).all(axis=1)
+            & (np.abs(issued.sum(axis=1)) <= 1 + tol))
+    proxy_swap = (direction.prod(axis=1) < 0) & (np.abs(proxy.sum(axis=1)) <= 1 + tol)
     matched = proxy_swap & (direction == np.sign(issued)).all(axis=1)
     result["swap_n"] = int(swap.sum())
     result["swap_error"] = _rate(~matched, swap)

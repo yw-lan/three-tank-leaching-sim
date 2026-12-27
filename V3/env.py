@@ -128,6 +128,13 @@ class LeachEnv:
             raise RuntimeError("No completed post-handover intervals")
         return self._n
 
+    def material_balance(self):
+        """Privileged physical diagnostics, including warmup. Never part of observations."""
+        self._check()
+        if self.config.physics == "v32":
+            return None
+        return self._process.plant.balance()
+
     def audit(self, *, include_truth=False):
         """Return detached audit arrays. Extra truth requires an explicit opt-in."""
         n = self._collected()

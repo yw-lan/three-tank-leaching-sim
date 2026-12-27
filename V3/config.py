@@ -6,7 +6,7 @@ import math
 from ._baseline.config import make_v22_2d_config
 from .control import DECISION_MIN
 
-VERSION = "3.2.0"
+VERSION = "3.3.0"
 COLUMNS = ("pH3_meas", "Fa1_meas_m3h", "Fa2_meas_m3h", "M1_meas_th",
            "M2_meas_th", "M3_meas_th", "Fsup_meas_m3h", "Fmix_meas_m3h")
 
@@ -20,8 +20,11 @@ class Config:
     labs: bool = False
     mean_only: bool = False
     extra_ph_delay_min: int = 0
+    physics: str = "v33"
 
     def __post_init__(self):
+        if self.physics not in ("v32", "flux", "v33"):
+            raise ValueError("physics must be v32, flux or v33")
         for name in ("history_steps", "episode_steps", "warmup_min", "extra_ph_delay_min"):
             if type(getattr(self, name)) is not int:
                 raise ValueError(f"{name} must be an integer")

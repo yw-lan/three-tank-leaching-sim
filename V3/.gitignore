@@ -1,6 +1,7 @@
 __pycache__/
 *.py[cod]
 *.npz
+!results/v33/channels.npz
 runs/
 .venv/
 .pytest_cache/

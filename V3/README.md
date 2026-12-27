@@ -1,14 +1,15 @@
-# 三槽锌中性浸出 V3.2
+# 三槽锌中性浸出 V3.3
 
-此目录可单独复制。只需要 Python 3.12 和 NumPy。原仓库根目录的 `run_demo.py`、`envs` 和 `behavior_policies` 继续运行 V2.8，V3 入口为 `python -m V3`。
+此目录可单独复制。仿真、验收和数据分析仅需 Python 3.12 与 NumPy，重新绘图另需 Matplotlib 和中文字体。原仓库根目录的 `run_demo.py`、`envs` 和 `behavior_policies` 继续运行 V2.8，V3 入口为 `python -m V3`。
 
 | 阶段 | 已实现 | 复查位置 |
 |---|---|---|
 | V3.0 | 冻结 V2.8 代码标识，保留默认 D10 和 3 套原策略的复现入口 | [baseline.json](baseline.json) · [freeze.py](freeze.py) |
 | V3.1 | 完成区间观测、双槽设定增量、实测流量代理、离线转移与权限分表 | [env.py](env.py) · [dataset.py](dataset.py) |
 | V3.2 | 共用双阀调度、实流动态、配对噪声、延迟化验、pH 奖励与评分 | [control.py](control.py) · [instruments.py](instruments.py) · [process.py](process.py) |
+| V3.3 | 每槽 10 态、在途积分出量、慢相三档逐槽传播、物料收支和版本对照 | [plant.py](plant.py) · [chemistry.py](chemistry.py) · [verify_physics.py](verify_physics.py) |
 
-[验收结果和适用范围](VERIFICATION.md) · [配置](config.py) · [测试](tests/)
+**[V3.3 验收与对照实验，含五张图及原始响应](results/v33/REPORT.md)** · [V3.0–3.2 历史验收](VERIFICATION.md) · [配置](config.py) · [测试](tests/)
 
 ## 1　迁移和运行
 
@@ -97,8 +98,40 @@ save_tables("V3/runs/field_01", t)
 
 缺测、五分钟间断需先分段，禁止未来插值。上述调用只导出 field.npz。缺分钟数据时用均值计分，不能判断区间内短时越界。代理动作是事后观察到的实现量，不能唯一反推阀令。已知起始设定时可给 `commands` 和 `initial_command` 导出设定动作表，缺起始设定则用末行实测交接并将首步设定增量标为无效。
 
-## 5　版本边界
+## 5　物理版本和诊断
 
-`_baseline/` 中四个文件与原版 Git blob 一致，保证独立迁移。升级时优先修改外层模块。根目录 V2.8 的脚本和接口保持原样。V3.2 固定设备容积，关闭初态随机抖动和未测回液，沿用旧 24 态反应与槽间传输、全槽活性倍率及预生成扰动。对相同预热、同种子且不超过 120 小时的标准时长，短跑使用同一张计划的前缀。旧生成器有跨时段统计依赖，不能将这里的续演当成已实现独立未来重抽。
+从 V3.3 起，`Config().physics` 默认为 `"v33"`。在 Python 中可用 `make_env(physics="v32")` 复跑 V3.2。在命令行使用 `--physics v32`、`--physics flux` 或 `--physics v33`。三者使用相同的 PI、阀门、仪表和原来料生成器。
 
-逐槽活性与守恒重构、全因果来料生成与条件分叉、Regular/Coverage 行为采集分别留在 V3.3、V3.4、V3.5。当前 PI 与换配探针只用于接口和测量验收。
+| 选项 | 输送与库存 | 新批慢相活性的作用 |
+|---|---|---|
+| v32 | 冻结的 24 态，队列记录子步末浓度 | 三槽现存慢相同时换倍率 |
+| flux | 新的积分出量队列和数值核查，慢相只放在中档 | 三槽同时换倍率，供消融对照 |
+| v33 | 30 态，两个队列都保存体积与 10 项积分出量 | 仅新料按活性分档，已入槽及在途物料保留原档 |
+
+`env.material_balance()` 是独立诊断，含预热和两条输送队列，v32 返回 None。Zn、Fe、SO4、酸当量守恒组合用 kmol，液体体积用 m³。计量范围仅为模型包含的活性物质及溶质。只在离线验收时使用，策略侧仍为七路实测流量和出口 pH，化验需显式开启。
+
+`Plant.state` 返回副本，列序见 `Plant.names`。每行是一槽，固相和金属为 g/L，形式净酸、总硫酸根为 mol/L。物理层的 `snapshot()/restore()` 含槽、队列、时钟和账本，不含外部阀门、仪表、控制器或来料发生器。只支持相同配置与物理模式的内存续跑。积分细分仍失败时，`failure_record()` 提供该分钟前快照、输入、分钟、子步和槽号。V3.2 的瞬态不能直接补零变为 V3.3，需用原始输入历史重新预热。
+
+## 6　复现实验
+
+在 V3 的上一级运行。对照实验请新建独立输出路径。先跑 compare，再跑 verify_dose，后者要读取前者保存的各次仿真中间文件。
+
+```sh
+python -B -m V3.verify_physics
+python -B -m V3.compare --directory V3/runs/v33
+python -B -m V3.analyze V3/runs/v33/channels.npz
+python -B -m V3.verify_dose --directory V3/runs/v33
+python -B -m V3.trace_activity --directory V3/runs/v33 --csv-only
+```
+
+直接复核随仓库发布的配对结果只需 `python -B -m V3.analyze V3/results/v33/channels.npz`。下列命令会重新生成五张图，系统无中文字体时在两个命令末尾分别加 `--font 字体文件路径`。
+
+```sh
+python -m pip install matplotlib
+python -B -m V3.plot_comparison --directory V3/runs/v33
+python -B -m V3.trace_activity --directory V3/runs/v33
+```
+
+## 7　版本边界
+
+`_baseline/` 的四个原始模块与冻结 Git blob 一致，原仓库的 V2.8 入口保持原样。设备容积固定，关闭初态随机抖动和未测回液。相同预热与种子下，不超过 120 小时的标准短跑取同一计划的前缀。旧扰动计划有跨时段统计依赖，本次尚未实现独立未来重抽。新来料生成、条件分叉和行为采集留给后续版本。当前 PI 与换配试验仅供研究。
