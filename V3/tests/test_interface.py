@@ -39,7 +39,7 @@ class ConfigurationTests(unittest.TestCase):
 class InterfaceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.origin = make_env(episode_steps=24)
+        cls.origin = make_env(episode_steps=24, disturbances="legacy")
         cls.first, cls.meta = cls.origin.reset(seed=10023)
 
     def setUp(self):
@@ -125,7 +125,7 @@ class InterfaceTests(unittest.TestCase):
         self.assertAlmostEqual(right[-1, 6] - left[-1, 6], 12.)
 
     def test_reset_history_lengths_and_labs(self):
-        alt = make_env(episode_steps=12, history_steps=36, labs=True, mean_only=True)
+        alt = make_env(disturbances="legacy", episode_steps=12, history_steps=36, labs=True, mean_only=True)
         first, _ = alt.reset(seed=10023)
         self.assertEqual(set(first), {"window", "lab"})
         self.assertEqual(first["window"].shape, (36, 8))

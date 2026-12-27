@@ -1,6 +1,8 @@
 """V3.1/3.2 decision boundary. A step always takes a requested increment in m³/h."""
 from __future__ import annotations
 
+from copy import deepcopy
+from dataclasses import dataclass
 import numpy as np
 from .config import Config
 from .control import DECISION_MIN, FixedPI, project_command, reward, validate_pair, metrics
@@ -15,9 +17,9 @@ class LeachEnv:
     Evaluation and export methods are for collectors, outside the policy loop.
     """
 
-    def __init__(self, config: Config | None = None):
+    def __init__(self, config: Config | None = None, *, overlay=None):
         self.config = config or Config()
-        self._process = MinuteProcess(self.config)
+        self._process = MinuteProcess(self.config, overlay)
         self._ready = False
 
     def _check(self):
@@ -80,6 +82,11 @@ class LeachEnv:
             self._labs[0] = self._process.report
         self._ready = True
         return self._observation(), {"step": 0, "time_min": 0}
+
+    def snapshot(self, policy=None):
+        """Privileged decision-boundary copy. Supply the controller to preserve its memory."""
+        self._check()
+        return DecisionSnapshot(*deepcopy((self, policy)))
 
     def step(self, delta):
         """Request a change relative to the last issued setpoint. Zero means hold."""
@@ -173,5 +180,27 @@ class LeachEnv:
                 for name, rows in (("measured", self._minutes), ("true", self._truth))}
 
 
-def make_env(**options):
-    return LeachEnv(Config(**options))
+@dataclass(frozen=True)
+class DecisionSnapshot:
+    _env: LeachEnv
+    _policy: object
+
+    def fork(self, mode="exact", *, seed=None, resample_sensors=True, overlay=None):
+        """Return a detached (environment, controller, observation) at the same decision."""
+        if mode not in ("exact", "main", "plan") or (mode == "exact") != (seed is None):
+            raise ValueError("Use exact without seed, or main/plan with seed")
+        env, policy = deepcopy((self._env, self._policy))
+        if mode != "exact":
+            env._process.redraw(seed, mode, resample_sensors=resample_sensors)
+        if overlay is not None:
+            # A stress test can be added to any continuation but cannot alter the
+            # already sampled inlet, the assay queue or an existing commitment.
+            p = env._process
+            if p.overlay is not None or overlay.start <= p.minute:
+                raise ValueError("Use one new intervention strictly after the current minute")
+            p.overlay = deepcopy(overlay)
+        return env, policy, env._observation()
+
+
+def make_env(*, overlay=None, **options):
+    return LeachEnv(Config(**options), overlay=overlay)

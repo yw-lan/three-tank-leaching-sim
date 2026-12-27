@@ -1,0 +1,18 @@
+{
+  "90": {
+    "n": 60,
+    "expected_sign": 60,
+    "closer": 60,
+    "rescued": 50,
+    "wrong_rescued": 0,
+    "both_rescued": 20
+  },
+  "120": {
+    "n": 136,
+    "expected_sign": 136,
+    "closer": 136,
+    "rescued": 107,
+    "wrong_rescued": 0,
+    "both_rescued": 42
+  }
+}

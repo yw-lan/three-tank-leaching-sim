@@ -38,7 +38,7 @@ def _branch(initial, base, j):
 
 
 def simulate(model, directory):
-    sim = MinuteProcess(Config(physics=model))
+    sim = MinuteProcess(Config(physics=model, disturbances="legacy"))
     for seed in SEEDS:
         initial = sim.reset(seed)
         legacy_file = directory / f"v32-{seed}.npz"

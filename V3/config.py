@@ -6,7 +6,7 @@ import math
 from ._baseline.config import make_v22_2d_config
 from .control import DECISION_MIN
 
-VERSION = "3.3.0"
+VERSION = "3.4.0"
 COLUMNS = ("pH3_meas", "Fa1_meas_m3h", "Fa2_meas_m3h", "M1_meas_th",
            "M2_meas_th", "M3_meas_th", "Fsup_meas_m3h", "Fmix_meas_m3h")
 
@@ -21,8 +21,23 @@ class Config:
     mean_only: bool = False
     extra_ph_delay_min: int = 0
     physics: str = "v33"
+    disturbances: str = "causal"
+    load_weights: tuple[float, float, float] = (.70, .15, .15)
+    beta_theta_corr: float = 0.
+    sensitivity: str = "none"
 
     def __post_init__(self):
+        if self.disturbances not in ("causal", "legacy"):
+            raise ValueError("disturbances must be causal or legacy")
+        if not isinstance(self.load_weights, tuple) or len(self.load_weights) != 3 or not all(
+                math.isfinite(x) and x >= 0 for x in self.load_weights
+        ) or abs(sum(self.load_weights)-1) > 1e-10 or not -1 <= self.beta_theta_corr <= 1:
+            raise ValueError("Invalid load probabilities or beta/theta innovation correlation")
+        if self.sensitivity not in ("none", "temperature", "return"):
+            raise ValueError("Choose one sensitivity scenario")
+        if self.disturbances == "legacy" and (self.sensitivity != "none" or self.beta_theta_corr or
+                                               self.load_weights != (.70,.15,.15)):
+            raise ValueError("Custom plans apply to causal feeds only")
         if self.physics not in ("v32", "flux", "v33"):
             raise ValueError("physics must be v32, flux or v33")
         for name in ("history_steps", "episode_steps", "warmup_min", "extra_ph_delay_min"):

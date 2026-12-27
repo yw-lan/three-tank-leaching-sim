@@ -1,6 +1,6 @@
 # V3.0–V3.2 验收记录
 
-> 本页记录历史版本，原始提交为 [bd349c5](https://github.com/yw-lan/three-tank-leaching-sim/tree/bd349c5357860f92285bfa2056853442dc65c4d0/V3)。当前版本参见 [V3.3 物理验收与配对实验](results/v33/REPORT.md)。复跑旧物理闭环请加 `--physics v32`。
+> 本页记录历史版本，原始提交为 [bd349c5](https://github.com/yw-lan/three-tank-leaching-sim/tree/bd349c5357860f92285bfa2056853442dc65c4d0/V3)。V3.4 见 [来料与条件未来验收](results/v34/REPORT.md)，V3.3 见 [V3.3 物理验收与配对实验](results/v33/REPORT.md)。复跑旧物理闭环请加 `--physics v32 --disturbances legacy`。
 
 验收环境为 Linux CPU、CPython 3.12.16、NumPy 2.3.5。仿真步长为 1 分，决策步长为 5 分。全部结果为离线模拟，不代表真实工厂控制水平。
 

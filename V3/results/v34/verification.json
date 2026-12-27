@@ -1,0 +1,31 @@
+{
+  "version": "3.4.0",
+  "base": "e3fcaaef91f55e1e1c57865486fd9a1a2bc33492",
+  "tests": 70,
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "v33_legacy_trace": "aea7c8e7aed4155083f360a3f725b9a87da70edae818e6101e704e8d32868af3",
+  "physics_same_as": "V3/results/v33/physics.json",
+  "proxy_swaps": 864,
+  "matches_reference": {
+    "parent_seed": 34001,
+    "minutes": 7440,
+    "origin": 1120,
+    "branches": 24,
+    "horizon": 120
+  },
+  "scenarios": {
+    "parents": 12,
+    "hours": 120,
+    "main_origins": 240,
+    "plan_origins": 60,
+    "futures": 24
+  },
+  "frozen_sha256": {
+    "plant.py": "ced0b37d82c82739416ef4b99107f5d1254ec3398a34b996ef365c40e67d70d9",
+    "control.py": "8d747281fa9299c35e728b3183d69af1c2b7b984b85bea14633712a59334897a",
+    "chemistry.py": "ed04b7710a3602dd401a852e410709604dae0aebbbe5113d1b2d2b72f48d230b",
+    "instruments.py": "9830940bcf5a3316aaae4e107eb526c0909046d156bc42930ec5903b2fd0871f",
+    "_baseline/disturbances.py": "f7860f4ce9a38c03ed6a32a09101a8f977b04154989635f31365f18aeb1c9f8f"
+  }
+}

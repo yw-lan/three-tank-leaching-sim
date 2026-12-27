@@ -29,7 +29,7 @@ def evaluate(directory):
     arms = (0, 3, 5, 7, 8)
     ys = np.empty((len(MODELS), len(SEEDS), len(arms), H))
     for i, model in enumerate(MODELS):
-        sim = MinuteProcess(Config(physics=model))
+        sim = MinuteProcess(Config(physics=model, disturbances="legacy"))
         for s, seed in enumerate(SEEDS):
             with np.load(directory / f"{model}-{seed}.npz") as file:
                 u, ref, flows = file["command"], file["y"][1, 0], file["flows"][1, 0]
@@ -66,7 +66,7 @@ def boundary(directory):
     """Follow up the selected 30013 transition. Vary only valve 2's realized flow."""
     seed, curves = 30013, []
     for model in MODELS:
-        sim = MinuteProcess(Config(physics=model))
+        sim = MinuteProcess(Config(physics=model, disturbances="legacy"))
         sim.reset(seed)
         with np.load(directory / f"{model}-{seed}.npz") as f:
             for command in f["command"]:

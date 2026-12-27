@@ -75,6 +75,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=10023)
     parser.add_argument("--physics", choices=("v32", "flux", "v33"), default="v33")
+    parser.add_argument("--disturbances", choices=("causal", "legacy"), default="causal")
+    parser.add_argument("--sensitivity", choices=("none","temperature","return"), default="none")
+    parser.add_argument("--beta-theta-corr", type=float, default=0.)
     parser.add_argument("--steps", type=int, default=24, help="post-warmup decisions, 1440 = 120 h")
     parser.add_argument("--delay", type=float, default=2.0, help="transport delay per link, minutes")
     parser.add_argument("--history", type=int, default=24, help="number of completed 5-min blocks")
@@ -86,7 +89,9 @@ def main():
     a = parser.parse_args()
     options = Config(delay_min=a.delay, history_steps=a.history, episode_steps=a.steps,
                      warmup_min=a.warmup, labs=a.labs, mean_only=a.mean_only,
-                     extra_ph_delay_min=a.extra_ph_delay, physics=a.physics)
+                     extra_ph_delay_min=a.extra_ph_delay, physics=a.physics,
+                     disturbances=a.disturbances, sensitivity=a.sensitivity,
+                     beta_theta_corr=a.beta_theta_corr)
     print(json.dumps(run(options, a.seed, output=a.out), ensure_ascii=False, indent=2,
                      allow_nan=False))
 

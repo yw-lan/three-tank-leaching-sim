@@ -2,6 +2,9 @@ __pycache__/
 *.py[cod]
 *.npz
 !results/v33/channels.npz
+!results/v34/curves/*.npz
+!results/v34/example.npz
+!results/v34/timeline.npz
 runs/
 .venv/
 .pytest_cache/

@@ -1,4 +1,4 @@
-# 三槽锌中性浸出 V3.3
+# 三槽锌中性浸出 V3.4
 
 此目录可单独复制。仿真、验收和数据分析仅需 Python 3.12 与 NumPy，重新绘图另需 Matplotlib 和中文字体。原仓库根目录的 `run_demo.py`、`envs` 和 `behavior_policies` 继续运行 V2.8，V3 入口为 `python -m V3`。
 
@@ -8,8 +8,9 @@
 | V3.1 | 完成区间观测、双槽设定增量、实测流量代理、离线转移与权限分表 | [env.py](env.py) · [dataset.py](dataset.py) |
 | V3.2 | 共用双阀调度、实流动态、配对噪声、延迟化验、pH 奖励与评分 | [control.py](control.py) · [instruments.py](instruments.py) · [process.py](process.py) |
 | V3.3 | 每槽 10 态、在途积分出量、慢相三档逐槽传播、物料收支和版本对照 | [plant.py](plant.py) · [chemistry.py](chemistry.py) · [verify_physics.py](verify_physics.py) |
+| V3.4 | 因果来料、独立压力试验、给定计划及条件未来分叉 | [feeds34.py](feeds34.py) · [ore34.py](ore34.py) · [stress34.py](stress34.py) |
 
-**[V3.3 验收与对照实验，含五张图及原始响应](results/v33/REPORT.md)** · [V3.0–3.2 历史验收](VERIFICATION.md) · [配置](config.py) · [测试](tests/)
+**[V3.4 验收与长轨迹对照，含六张图](results/v34/REPORT.md)** · [V3.3 验收与对照实验，含五张图及原始响应](results/v33/REPORT.md) · [V3.0–3.2 历史验收](VERIFICATION.md) · [配置](config.py) · [测试](tests/)
 
 ## 1　迁移和运行
 
@@ -100,7 +101,7 @@ save_tables("V3/runs/field_01", t)
 
 ## 5　物理版本和诊断
 
-从 V3.3 起，`Config().physics` 默认为 `"v33"`。在 Python 中可用 `make_env(physics="v32")` 复跑 V3.2。在命令行使用 `--physics v32`、`--physics flux` 或 `--physics v33`。三者使用相同的 PI、阀门、仪表和原来料生成器。
+从 V3.3 起，`Config().physics` 默认为 `"v33"`。V3.4 单独把 `disturbances` 默认为 `"causal"`。两项独立选择，三种物理模式共用 PI、阀门与仪表。复跑 V3.3 用 `--physics v33 --disturbances legacy`，复跑 V3.2 用 `--physics v32 --disturbances legacy`。
 
 | 选项 | 输送与库存 | 新批慢相活性的作用 |
 |---|---|---|
@@ -112,7 +113,7 @@ save_tables("V3/runs/field_01", t)
 
 `Plant.state` 返回副本，列序见 `Plant.names`。每行是一槽，固相和金属为 g/L，形式净酸、总硫酸根为 mol/L。物理层的 `snapshot()/restore()` 含槽、队列、时钟和账本，不含外部阀门、仪表、控制器或来料发生器。只支持相同配置与物理模式的内存续跑。积分细分仍失败时，`failure_record()` 提供该分钟前快照、输入、分钟、子步和槽号。V3.2 的瞬态不能直接补零变为 V3.3，需用原始输入历史重新预热。
 
-## 6　复现实验
+## 6　复现 V3.3 实验
 
 在 V3 的上一级运行。对照实验请新建独立输出路径。先跑 compare，再跑 verify_dose，后者要读取前者保存的各次仿真中间文件。
 
@@ -132,6 +133,56 @@ python -B -m V3.plot_comparison --directory V3/runs/v33
 python -B -m V3.trace_activity --directory V3/runs/v33
 ```
 
-## 7　版本边界
+## 7　V3.4 来料与快照
 
-`_baseline/` 的四个原始模块与冻结 Git blob 一致，原仓库的 V2.8 入口保持原样。设备容积固定，关闭初态随机抖动和未测回液。相同预热与种子下，不超过 120 小时的标准短跑取同一计划的前缀。旧扰动计划有跨时段统计依赖，本次尚未实现独立未来重抽。新来料生成、条件分叉和行为采集留给后续版本。当前 PI 与换配试验仅供研究。
+原有七路流量与出口 pH 观测列不变。正式样本从预热 240 分钟后开始。新的来料生成器不读取总运行时长、不提前计算全轨。上清目标只参考过去一分钟及更早的总矿指数均值。配额按新段独立抽取，允许负荷连续，按常、低、高指定 `load_weights=(.70,.15,.15)`。可选 `beta_theta_corr` 控制焙砂批次创新的相关系数，默认 0。
+
+```python
+from V3 import make_env, FixedPI
+
+env = make_env(labs=True)
+obs, _ = env.reset(seed=10023)
+pi = FixedPI()
+for _ in range(60):
+    obs, *_ = env.step(pi.request(obs["window"][-1], env.command))
+
+saved = env.snapshot(pi)                 # 在下次调用 pi.request 之前保存
+exact, pi0, x0 = saved.fork()            # 原样续演
+planned, pi1, x1 = saved.fork("plan", seed=9001)
+future, pi2, x2 = saved.fork("main", seed=9001)
+for j in range(24):
+    branch, controller, x = saved.fork("main", seed=40000+j)
+    for _ in range(24):                 # 120 分钟共同保持基准
+        x, reward, done, cut, info = branch.step([0., 0.])
+    ph = branch.audit(include_truth=True)["ph_true"][-120:]
+    print(j, ph[-5:].mean())
+```
+
+- `snapshot(policy)` 深复制仿真状态、时钟、队列、随机流、控制器与已完成日志。用于同一运行环境下的研究，控制器应支持深复制。若省略实参，返回的控制器为 None。快照不传给策略。分支沿用父轨迹的计时、已执行步数和截断边界，评分时只取分叉后段。
+- `exact` 保留全部状态。另两种模式只能用于 causal 生成器。决策时 t 的入口已经提交，可能已有化验取样，故各分支的第一个物理分钟相同。从 t+1 的入口创新起允许变化。当前报告、在途化验、已开始的物料斜坡和已安排的分段给料均保留。
+- `plan` 冻结给矿、液体平台计划、未来批次时钟与坡长，仅重抽连续扰动和未确定的批次属性。平台的基准路径仍然逐分钟演化，不能把整条未来计划当作策略观测。
+- `main` 加上重抽未承诺计划和时钟。均匀整数持时 D 在已存活 a 分钟的条件下，改从 [max(下限,a+1),上限] 抽取总时长。连续状态保持，后续 OU 创新重新抽样。
+- 给每个父场景与起点分配互不重复的分支种子。同一快照、模式、种子的不同控制器共享外生来料和仪表创新。默认重抽未来的传感器与化验误差，可设 `resample_sensors=False` 固定原仪表随机流。控制器若自带随机流，需在比较协议中单独管理。
+- 可用 `make_env(overlay=FlowReplay(rows))` 注入真实或清洗后的五路入口历史，行列依次为 M1、M2、M3、酸上清、混合液，单位 t/h 及 m³/h。默认从物理分钟 0 开始，需覆盖预热、计分和最终边界，共 7441 行。阀令仍自由，隐藏属性按所选生成器生成，未根据历史反推。
+- 压力测试另开。示例 `saved.fork(overlay=Stress("acid", 541, 72, amplitude=10, ramp=30))` 从上例绝对分钟 540 的下一分钟入口起叠加酸浓度扰动。可用 `Stress.at_random("transfer", 300, 7000, 71)` 或 `Stress.at_random("pump", 300, 7000, 71)` 在整条轨迹试一次，传给 make_env 的 overlay。未完成、取消和限幅要保留。主实验未加这些事件。
+- `--sensitivity temperature` 或 `--sensitivity return` 单独开启 68–72 ℃ 温度漂移或 0–3.2 m³/h 未测回液。工程假设为相关 180 分钟、平滑 40 分钟，温度中心 70 ℃、标准差 0.85，回液中心 1.6、标准差 0.8，回液沿用 0.5 g/L 酸与 80 g/L 锌。主版 70 ℃、无未测回液。
+
+## 8　复现 V3.4 对照
+
+运行当前包不依赖额外编译器。以下在仓库根目录运行，输出使用新的工作目录。完整对照对 CPU 有一定要求。可在前三个命令后加 `--fast` 使用可选的 Linux/GCC 实验加速，默认使用原始 V3.3 Python 积分器。绘图需要 Matplotlib 和可用中文字体，若自动查找失败请给绘图命令加 `--font 字体路径`。
+
+```sh
+python -B -m V3.experiment34 --directory V3/runs/34
+python -B -m V3.cross34 --directory V3/runs/34 --out V3/runs/34/results
+python -B -m V3.probe34 --directory V3/runs/34
+python -B -m V3.demand34 --directory V3/runs/34 --out V3/runs/34/results
+python -m pip install matplotlib
+python -B -m V3.long_stats34 --directory V3/runs/34 --out V3/runs/34/results
+python -B -m V3.plot34 --out V3/runs/34/results
+python -B -m V3.timeline34 --directory V3/runs/34 --out V3/runs/34/results
+```
+
+先用 `python -B -m V3.experiment34 --part parents --seeds 10023 --directory V3/runs/check` 核对一对长轨迹。只复核随仓库发布的 7,200 条分支时，将 `V3/results/v34` 复制一份至 `V3/runs/recheck`，执行 `python -B -m V3.demand34 --out V3/runs/recheck`，无需重新仿真。统计脚本会覆盖指定工作目录内同名结果。
+
+验收依据见 [V3.4 报告](results/v34/REPORT.md)。本版本没有改动行为策略或拟合现场统计。原仓库根目录和冻结的 V2.8 文件保持原样。
+
