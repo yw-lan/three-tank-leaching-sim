@@ -1,6 +1,17 @@
-# 三槽锌中性浸出 V3.4
+# 三槽锌中性浸出 V3.6
 
-此目录可单独复制。仿真、验收和数据分析仅需 Python 3.12 与 NumPy，重新绘图另需 Matplotlib 和中文字体。原仓库根目录的 `run_demo.py`、`envs` 和 `behavior_policies` 继续运行 V2.8，V3 入口为 `python -m V3`。
+**[V3.6 离线数据与本地开发指南](offline/README.md)** · [复现实验验收记录](results/v36/REPORT.md) · [固定训练、验证、测试清单](offline/split.csv)
+
+本次新增 `V3.offline`。物理层、来料扰动和原 PI 使用 V3.4 原实现，`V3.VERSION` 仍标识底层版本。正式库为 192 条训练、12 条验证和 24 条测试轨迹，可直接取前 96 条开发。已有 V3.5c 数据包可直接读。首次从源码运行可先执行以下两条命令，Linux 或 WSL2 安装 GCC 后可在第一条末尾加 `--fast`。
+
+```bash
+python -m V3.offline.generate --smoke --out V3/runs/check36
+python -m V3.offline.verify V3/runs/check36
+```
+
+## 原仿真入口与版本记录
+
+此目录可单独复制。仿真、验收和数据分析仅需 Python 3.12 与 NumPy，重新绘图另需 Matplotlib 和中文字体。原仓库根目录的 `run_demo.py`、`envs` 和 `behavior_policies` 继续运行 V2.8，V3 单轨演示入口为 `python -m V3`。
 
 | 阶段 | 已实现 | 复查位置 |
 |---|---|---|
@@ -9,6 +20,7 @@
 | V3.2 | 共用双阀调度、实流动态、配对噪声、延迟化验、pH 奖励与评分 | [control.py](control.py) · [instruments.py](instruments.py) · [process.py](process.py) |
 | V3.3 | 每槽 10 态、在途积分出量、慢相三档逐槽传播、物料收支和版本对照 | [plant.py](plant.py) · [chemistry.py](chemistry.py) · [verify_physics.py](verify_physics.py) |
 | V3.4 | 因果来料、独立压力试验、给定计划及条件未来分叉 | [feeds34.py](feeds34.py) · [ore34.py](ore34.py) · [stress34.py](stress34.py) |
+| V3.6 | 成熟接管、常规与增强采集、成对数据、动作响应、IQL 与闭环评价 | [使用说明](offline/README.md) · [验收](results/v36/REPORT.md) |
 
 **[V3.4 验收与长轨迹对照，含六张图](results/v34/REPORT.md)** · [V3.3 验收与对照实验，含五张图及原始响应](results/v33/REPORT.md) · [V3.0–3.2 历史验收](VERIFICATION.md) · [配置](config.py) · [测试](tests/)
 
